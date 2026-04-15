@@ -4,4 +4,5 @@ public sealed record XrayConfigBuildResult(
     string Json,
     string PreviewJson,
     string Summary,
-    LocalProxyOptions LocalProxyOptions);
+    LocalProxyOptions LocalProxyOptions,
+    VpnConnectionMode ConnectionMode);

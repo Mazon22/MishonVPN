@@ -14,9 +14,13 @@ public static class ServiceRegistry
         _current = serviceProvider;
     }
 
-    public static void DisposeCurrent()
+    public static async ValueTask DisposeCurrentAsync()
     {
-        _current?.Dispose();
+        if (_current is not null)
+        {
+            await _current.DisposeAsync();
+        }
+
         _current = null;
     }
 }

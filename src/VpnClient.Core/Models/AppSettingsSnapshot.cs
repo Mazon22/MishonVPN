@@ -21,8 +21,13 @@ public sealed record AppSettingsSnapshot
         int httpProxyPort,
         string? profileName,
         string? profileVlessUri,
-        double? windowWidth,
-        double? windowHeight,
+        bool closeToTray = true,
+        string? connectionMode = null,
+        bool pendingSystemProxyRestore = false,
+        bool previousSystemProxyEnabled = false,
+        string? previousSystemProxyServer = null,
+        double? windowWidth = null,
+        double? windowHeight = null,
         bool firstRunComplete = false)
     {
         UseSystemProxy = useSystemProxy;
@@ -30,6 +35,13 @@ public sealed record AppSettingsSnapshot
         HttpProxyPort = httpProxyPort;
         ProfileName = profileName;
         ProfileVlessUri = profileVlessUri;
+        CloseToTray = closeToTray;
+        ConnectionMode = string.IsNullOrWhiteSpace(connectionMode)
+            ? nameof(VpnConnectionMode.Proxy)
+            : connectionMode;
+        PendingSystemProxyRestore = pendingSystemProxyRestore;
+        PreviousSystemProxyEnabled = previousSystemProxyEnabled;
+        PreviousSystemProxyServer = previousSystemProxyServer;
         WindowWidth = windowWidth;
         WindowHeight = windowHeight;
         FirstRunComplete = firstRunComplete;
@@ -50,6 +62,31 @@ public sealed record AppSettingsSnapshot
     /// <summary>Full VLESS URI (contains the UUID and all parameters).</summary>
     public string? ProfileVlessUri { get; init; }
 
+    /// <summary>
+    /// When true, closing the main window hides the app to the system tray.
+    /// </summary>
+    public bool CloseToTray { get; init; } = true;
+
+    /// <summary>
+    /// Selected connection mode persisted as a string for forward-compatible settings files.
+    /// </summary>
+    public string ConnectionMode { get; init; } = nameof(VpnConnectionMode.Proxy);
+
+    /// <summary>
+    /// True while Mishon VPN owns the current WinINET proxy override and still needs to restore the user's previous state.
+    /// </summary>
+    public bool PendingSystemProxyRestore { get; init; }
+
+    /// <summary>
+    /// Previous WinINET ProxyEnable value captured before Mishon VPN changed it.
+    /// </summary>
+    public bool PreviousSystemProxyEnabled { get; init; }
+
+    /// <summary>
+    /// Previous raw WinINET ProxyServer value captured before Mishon VPN changed it.
+    /// </summary>
+    public string? PreviousSystemProxyServer { get; init; }
+
     /// <summary>Restored window width, if previously saved.</summary>
     public double? WindowWidth { get; init; }
 
@@ -69,6 +106,11 @@ public sealed record AppSettingsSnapshot
         httpProxyPort: LocalProxyOptions.Default.HttpPort,
         profileName: null,
         profileVlessUri: null,
+        closeToTray: true,
+        connectionMode: nameof(VpnConnectionMode.Proxy),
+        pendingSystemProxyRestore: false,
+        previousSystemProxyEnabled: false,
+        previousSystemProxyServer: null,
         windowWidth: null,
         windowHeight: null,
         firstRunComplete: false);

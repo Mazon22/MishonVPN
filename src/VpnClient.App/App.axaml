@@ -2,19 +2,21 @@
     x:Class="VpnClient.App.App"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    RequestedThemeVariant="Dark">
+    RequestedThemeVariant="Light">
   <Application.Resources>
-    <SolidColorBrush x:Key="AppBackgroundBrush" Color="#08101B" />
-    <SolidColorBrush x:Key="ShellBrush" Color="#0D1624" />
-    <SolidColorBrush x:Key="SurfaceBrush" Color="#121C2C" />
-    <SolidColorBrush x:Key="SurfaceAltBrush" Color="#172235" />
-    <SolidColorBrush x:Key="SurfaceMutedBrush" Color="#0E1726" />
-    <SolidColorBrush x:Key="CardBorderBrush" Color="#243149" />
-    <SolidColorBrush x:Key="AccentBrush" Color="#6EE7C8" />
-    <SolidColorBrush x:Key="AccentMutedBrush" Color="#16342E" />
-    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#F3F7FB" />
-    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#9FB0C8" />
-    <SolidColorBrush x:Key="TextTertiaryBrush" Color="#6E7E95" />
+    <SolidColorBrush x:Key="AppBackgroundBrush" Color="#F4F4F4" />
+    <SolidColorBrush x:Key="ToolbarBrush" Color="#F8F8F8" />
+    <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="PaneBrush" Color="#FBFBFB" />
+    <SolidColorBrush x:Key="LineBrush" Color="#D8D8D8" />
+    <SolidColorBrush x:Key="LineStrongBrush" Color="#C7C7C7" />
+    <SolidColorBrush x:Key="SelectionBrush" Color="#0A66CC" />
+    <SolidColorBrush x:Key="AccentBrush" Color="#2E6BD9" />
+    <SolidColorBrush x:Key="SuccessBrush" Color="#2E8B57" />
+    <SolidColorBrush x:Key="DangerBrush" Color="#C45858" />
+    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#1C1C1C" />
+    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#5E6570" />
+    <SolidColorBrush x:Key="TextMutedBrush" Color="#7E8794" />
   </Application.Resources>
 
   <Application.Styles>
@@ -26,18 +28,38 @@
       <Setter Property="FontFamily" Value="avares://Avalonia.Fonts.Inter#Inter" />
     </Style>
 
-    <Style Selector="Border.card">
-      <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
-      <Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}" />
+    <Style Selector="Border.toolbar">
+      <Setter Property="Background" Value="{StaticResource ToolbarBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
       <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="20" />
+      <Setter Property="CornerRadius" Value="6" />
     </Style>
 
-    <Style Selector="Border.innerCard">
-      <Setter Property="Background" Value="{StaticResource SurfaceAltBrush}" />
-      <Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}" />
+    <Style Selector="Border.panel">
+      <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
       <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="16" />
+      <Setter Property="CornerRadius" Value="4" />
+    </Style>
+
+    <Style Selector="Border.pane">
+      <Setter Property="Background" Value="{StaticResource PaneBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="4" />
+    </Style>
+
+    <Style Selector="Border.statusBar">
+      <Setter Property="Background" Value="{StaticResource ToolbarBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
+      <Setter Property="BorderThickness" Value="1,1,1,0" />
+      <Setter Property="CornerRadius" Value="0" />
+    </Style>
+
+    <Style Selector="TextBlock.pageTitle">
+      <Setter Property="FontSize" Value="17" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
     </Style>
 
     <Style Selector="TextBlock.sectionTitle">
@@ -46,52 +68,138 @@
       <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
     </Style>
 
-    <Style Selector="TextBlock.label">
-      <Setter Property="FontSize" Value="11" />
-      <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="Foreground" Value="{StaticResource TextTertiaryBrush}" />
+    <Style Selector="TextBlock.caption">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
     </Style>
 
-    <Style Selector="TextBlock.muted">
+    <Style Selector="TextBlock.helper">
+      <Setter Property="FontSize" Value="12" />
       <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
     </Style>
 
-    <Style Selector="TextBox">
-      <Setter Property="Background" Value="{StaticResource SurfaceMutedBrush}" />
-      <Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}" />
-      <Setter Property="BorderThickness" Value="1" />
+    <Style Selector="TextBlock.value">
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="FontWeight" Value="Medium" />
       <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
-      <Setter Property="CornerRadius" Value="14" />
-      <Setter Property="Padding" Value="12,10" />
+    </Style>
+
+    <Style Selector="TextBlock.gridHeader">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+    </Style>
+
+    <Style Selector="TextBlock.monoValue">
+      <Setter Property="FontFamily" Value="Consolas" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
     </Style>
 
     <Style Selector="Button">
-      <Setter Property="Background" Value="{StaticResource SurfaceAltBrush}" />
-      <Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}" />
+      <Setter Property="Height" Value="32" />
+      <Setter Property="Padding" Value="12,0" />
+      <Setter Property="CornerRadius" Value="4" />
       <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="{StaticResource LineStrongBrush}" />
+      <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
       <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
-      <Setter Property="CornerRadius" Value="14" />
-      <Setter Property="Padding" Value="14,10" />
-      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontWeight" Value="Medium" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+
+    <Style Selector="Button:pointerover">
+      <Setter Property="Background" Value="{StaticResource PaneBrush}" />
     </Style>
 
     <Style Selector="Button.primary">
       <Setter Property="Background" Value="{StaticResource AccentBrush}" />
       <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
-      <Setter Property="Foreground" Value="#071018" />
+      <Setter Property="Foreground" Value="White" />
     </Style>
 
-    <Style Selector="Button.ghost">
-      <Setter Property="Background" Value="Transparent" />
-      <Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}" />
+    <Style Selector="Button.quiet">
+      <Setter Property="Background" Value="{StaticResource ToolbarBrush}" />
+    </Style>
+
+    <Style Selector="TextBox">
+      <Setter Property="Height" Value="32" />
+      <Setter Property="Padding" Value="8,4" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="{StaticResource LineStrongBrush}" />
+      <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+
+    <Style Selector="TextBox.multiLine">
+      <Setter Property="Height" Value="132" />
+      <Setter Property="Padding" Value="10,10" />
+      <Setter Property="VerticalContentAlignment" Value="Top" />
     </Style>
 
     <Style Selector="CheckBox">
+      <Setter Property="FontSize" Value="12" />
       <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
     </Style>
 
-    <Style Selector="ToggleSwitch">
+    <Style Selector="RadioButton">
+      <Setter Property="FontSize" Value="12" />
       <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+    </Style>
+
+    <Style Selector="TabControl">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Padding" Value="0" />
+    </Style>
+
+    <Style Selector="TabItem">
+      <Setter Property="Height" Value="30" />
+      <Setter Property="Padding" Value="12,0" />
+      <Setter Property="Margin" Value="0,0,4,0" />
+      <Setter Property="CornerRadius" Value="4,4,0,0" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
+      <Setter Property="Background" Value="{StaticResource ToolbarBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+
+    <Style Selector="TabItem:selected">
+      <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource LineStrongBrush}" />
+    </Style>
+
+    <Style Selector="ListBox">
+      <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+    </Style>
+
+    <Style Selector="ListBoxItem">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Margin" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    </Style>
+
+    <Style Selector="ListBoxItem:selected">
+      <Setter Property="Background" Value="{StaticResource SelectionBrush}" />
+      <Setter Property="Foreground" Value="White" />
+    </Style>
+
+    <Style Selector="GridSplitter">
+      <Setter Property="Background" Value="{StaticResource LineBrush}" />
+      <Setter Property="Height" Value="6" />
     </Style>
   </Application.Styles>
 </Application>

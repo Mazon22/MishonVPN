@@ -21,6 +21,9 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IVpnSessionService, PlaceholderVpnSessionService>();
         services.AddSingleton<IXrayTrafficStatsService, XrayTrafficStatsService>();
         services.AddSingleton<IVpnExitInfoService, VpnExitInfoService>();
+        services.AddSingleton<ITunModeService, WindowsTunService>();
+        services.AddSingleton<IRuntimeFlowMonitorService, WindowsRuntimeFlowMonitorService>();
+        services.AddSingleton<IStartupRecoveryService, StartupRecoveryService>();
 
         return services;
     }

@@ -1,3 +1,5 @@
+using VpnClient.Core.Models;
+
 namespace VpnClient.Core.Interfaces;
 
 /// <summary>
@@ -28,7 +30,11 @@ public interface IXrayTrafficStatsService
     /// <summary>
     /// Starts polling traffic statistics from Xray at the specified interval.
     /// </summary>
-    void StartPolling(TimeSpan interval);
+    void StartPolling(
+        TimeSpan interval,
+        VpnConnectionMode connectionMode,
+        string? tunAdapterName = null,
+        int? tunAdapterInterfaceIndex = null);
 
     /// <summary>
     /// Stops polling traffic statistics.

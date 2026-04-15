@@ -4,6 +4,7 @@ obj/
 
 .vs/
 .idea/
+.dotnet/
 *.user
 *.suo
 *.userosscache
@@ -11,6 +12,7 @@ obj/
 
 *.log
 *.tmp
+.tmp-vars.json
 .tmp_*
 tmp-*
 

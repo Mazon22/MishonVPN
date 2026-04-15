@@ -1,8 +1,10 @@
 using System.ComponentModel;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using Microsoft.Win32;
 using VpnClient.Core.Interfaces;
+using VpnClient.Core.Models;
 
 namespace VpnClient.Infrastructure.Windows;
 
@@ -60,6 +62,52 @@ public sealed class WindowsProxyService : ISystemProxyService
             cancellationToken);
     }
 
+    public async Task<SystemProxyState> GetCurrentAsync(CancellationToken cancellationToken = default)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return new SystemProxyState(IsEnabled: false, ProxyServer: null);
+        }
+
+        return await Task.Run(
+            () =>
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                using var key = Registry.CurrentUser.OpenSubKey(InternetSettingsKeyPath, writable: false);
+                if (key is null)
+                {
+                    return new SystemProxyState(IsEnabled: false, ProxyServer: null);
+                }
+
+                var enabled = Convert.ToInt32(key.GetValue("ProxyEnable", 0), CultureInfo.InvariantCulture) == 1;
+                var proxyServer = key.GetValue("ProxyServer") as string;
+
+                return new SystemProxyState(enabled, proxyServer);
+            },
+            cancellationToken);
+    }
+
+    public async Task SetStateAsync(SystemProxyState state, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+
+        if (!OperatingSystem.IsWindows())
+        {
+            throw new PlatformNotSupportedException(
+                "System proxy configuration is only supported on Windows.");
+        }
+
+        await Task.Run(
+            () =>
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                WriteExactProxyState(state);
+                cancellationToken.ThrowIfCancellationRequested();
+                NotifyWinInetOfChange();
+            },
+            cancellationToken);
+    }
+
     [SupportedOSPlatform("windows")]
     private static void WriteProxySettings(bool enabled, string? httpProxyEndpoint)
     {
@@ -82,6 +130,30 @@ public sealed class WindowsProxyService : ISystemProxyService
         {
             key.SetValue("ProxyEnable", 0, RegistryValueKind.DWord);
             // Leave ProxyServer intact — Windows ignores it when ProxyEnable is 0.
+        }
+    }
+
+    [SupportedOSPlatform("windows")]
+    private static void WriteExactProxyState(SystemProxyState state)
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(InternetSettingsKeyPath, writable: true);
+
+        if (key is null)
+        {
+            throw new InvalidOperationException(
+                $"Could not open registry key HKCU\\{InternetSettingsKeyPath}. " +
+                "Proxy settings cannot be modified.");
+        }
+
+        key.SetValue("ProxyEnable", state.IsEnabled ? 1 : 0, RegistryValueKind.DWord);
+
+        if (state.ProxyServer is null)
+        {
+            key.DeleteValue("ProxyServer", throwOnMissingValue: false);
+        }
+        else
+        {
+            key.SetValue("ProxyServer", state.ProxyServer, RegistryValueKind.String);
         }
     }
 

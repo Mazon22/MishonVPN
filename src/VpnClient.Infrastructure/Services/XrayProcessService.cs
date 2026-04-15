@@ -65,10 +65,6 @@ public sealed class XrayProcessService : IXrayProcessService, IAsyncDisposable
             _stopRequested = false;
         }
 
-        // Kill any orphaned xray.exe processes first
-        PortKiller.KillProcessesByName("xray");
-        await Task.Delay(200, cancellationToken);
-
         if (portsToFreeze is { Length: > 0 })
         {
             foreach (var port in portsToFreeze)

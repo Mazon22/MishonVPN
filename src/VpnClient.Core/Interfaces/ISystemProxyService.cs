@@ -1,5 +1,7 @@
 namespace VpnClient.Core.Interfaces;
 
+using VpnClient.Core.Models;
+
 /// <summary>
 /// Controls the OS-level system proxy setting.
 /// <para>
@@ -32,4 +34,8 @@ public interface ISystemProxyService
         bool enabled,
         string? httpProxyEndpoint = null,
         CancellationToken cancellationToken = default);
+
+    Task<SystemProxyState> GetCurrentAsync(CancellationToken cancellationToken = default);
+
+    Task SetStateAsync(SystemProxyState state, CancellationToken cancellationToken = default);
 }

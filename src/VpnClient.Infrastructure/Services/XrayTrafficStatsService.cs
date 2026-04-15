@@ -1,6 +1,8 @@
+using System.Net.NetworkInformation;
 using System.Text.Json;
 using VpnClient.Core.Configuration;
 using VpnClient.Core.Interfaces;
+using VpnClient.Core.Models;
 
 namespace VpnClient.Infrastructure.Services;
 
@@ -10,12 +12,7 @@ namespace VpnClient.Infrastructure.Services;
 public sealed class XrayTrafficStatsService : IXrayTrafficStatsService, IDisposable
 {
     private static readonly Uri MetricsVarsUri = new(XrayRuntimeDefaults.MetricsVarsUrl);
-    private static readonly string[] TrackedInboundTags =
-    [
-        XrayRuntimeDefaults.SocksInboundTag,
-        XrayRuntimeDefaults.HttpInboundTag
-    ];
-
+    private readonly IProcessRunner _processRunner;
     private readonly HttpClient _httpClient = new()
     {
         Timeout = TimeSpan.FromSeconds(3)
@@ -38,6 +35,17 @@ public sealed class XrayTrafficStatsService : IXrayTrafficStatsService, IDisposa
     private bool _hasReportedSourceReady;
     private bool _lastPollFailed;
     private string? _lastFailureMessage;
+    private VpnConnectionMode _connectionMode = VpnConnectionMode.Proxy;
+    private string? _tunAdapterName;
+    private int? _tunAdapterInterfaceIndex;
+    private bool _hasReportedTunAdapterSourceReady;
+    private bool _hasReportedTunPowerShellFallbackSourceReady;
+    private bool _hasReportedTunAdapterMissing;
+
+    public XrayTrafficStatsService(IProcessRunner processRunner)
+    {
+        _processRunner = processRunner;
+    }
 
     public long UploadBytes
     {
@@ -87,7 +95,11 @@ public sealed class XrayTrafficStatsService : IXrayTrafficStatsService, IDisposa
 
     public event Action<string>? DiagnosticLogReceived;
 
-    public void StartPolling(TimeSpan interval)
+    public void StartPolling(
+        TimeSpan interval,
+        VpnConnectionMode connectionMode,
+        string? tunAdapterName = null,
+        int? tunAdapterInterfaceIndex = null)
     {
         if (interval <= TimeSpan.Zero)
         {
@@ -97,7 +109,15 @@ public sealed class XrayTrafficStatsService : IXrayTrafficStatsService, IDisposa
         StopPolling();
 
         ResetCoreState(raiseUpdatedEvent: false);
-        EmitDiagnostic($"[stats] Traffic stats source initialized: Xray metrics expvars at {MetricsVarsUri}.");
+        _connectionMode = connectionMode;
+        _tunAdapterName = tunAdapterName;
+        _tunAdapterInterfaceIndex = tunAdapterInterfaceIndex;
+
+        var sourceDescription = connectionMode == VpnConnectionMode.Tun
+            ? $"Wintun adapter '{_tunAdapterName ?? XrayRuntimeDefaults.TunAdapterName}' with Xray metrics fallback"
+            : $"Xray metrics expvars at {MetricsVarsUri}";
+
+        EmitDiagnostic($"[stats] Traffic stats source initialized: {sourceDescription}.");
 
         var cts = new CancellationTokenSource();
         lock (_lock)
@@ -185,6 +205,18 @@ public sealed class XrayTrafficStatsService : IXrayTrafficStatsService, IDisposa
     {
         try
         {
+            if (_connectionMode == VpnConnectionMode.Tun
+                && await TryReadTunAdapterCountersAsync(cancellationToken) is { } tunCounters)
+            {
+                ApplySample(
+                    tunCounters.UploadBytes,
+                    tunCounters.DownloadBytes,
+                    DateTimeOffset.UtcNow,
+                    usedTunAdapterStats: true,
+                    usedPowerShellFallback: tunCounters.UsedPowerShellFallback);
+                return;
+            }
+
             using var response = await _httpClient.GetAsync(MetricsVarsUri, cancellationToken);
             response.EnsureSuccessStatusCode();
 
@@ -193,11 +225,16 @@ public sealed class XrayTrafficStatsService : IXrayTrafficStatsService, IDisposa
 
             if (!TryReadTrafficCounters(document.RootElement, out var rawUploadBytes, out var rawDownloadBytes))
             {
-                HandlePollFailure("Xray metrics endpoint returned no tracked inbound or proxy outbound counters.");
+                HandlePollFailure("Xray metrics endpoint returned no inbound or proxy outbound counters.");
                 return;
             }
 
-            ApplySample(rawUploadBytes, rawDownloadBytes, DateTimeOffset.UtcNow);
+            ApplySample(
+                rawUploadBytes,
+                rawDownloadBytes,
+                DateTimeOffset.UtcNow,
+                usedTunAdapterStats: false,
+                usedPowerShellFallback: false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -209,10 +246,17 @@ public sealed class XrayTrafficStatsService : IXrayTrafficStatsService, IDisposa
         }
     }
 
-    private void ApplySample(long rawUploadBytes, long rawDownloadBytes, DateTimeOffset sampleTimestamp)
+    private void ApplySample(
+        long rawUploadBytes,
+        long rawDownloadBytes,
+        DateTimeOffset sampleTimestamp,
+        bool usedTunAdapterStats,
+        bool usedPowerShellFallback)
     {
         bool sourceReadyMessageNeeded = false;
         bool recoveryMessageNeeded = false;
+        bool tunAdapterSourceReadyMessageNeeded = false;
+        bool tunPowerShellFallbackMessageNeeded = false;
         long sessionUploadBytes;
         long sessionDownloadBytes;
         double uploadRate;
@@ -263,6 +307,18 @@ public sealed class XrayTrafficStatsService : IXrayTrafficStatsService, IDisposa
                 sourceReadyMessageNeeded = true;
             }
 
+            if (usedTunAdapterStats && !_hasReportedTunAdapterSourceReady)
+            {
+                _hasReportedTunAdapterSourceReady = true;
+                tunAdapterSourceReadyMessageNeeded = true;
+            }
+
+            if (usedPowerShellFallback && !_hasReportedTunPowerShellFallbackSourceReady)
+            {
+                _hasReportedTunPowerShellFallbackSourceReady = true;
+                tunPowerShellFallbackMessageNeeded = true;
+            }
+
             if (_lastPollFailed)
             {
                 _lastPollFailed = false;
@@ -271,7 +327,18 @@ public sealed class XrayTrafficStatsService : IXrayTrafficStatsService, IDisposa
             }
         }
 
-        if (sourceReadyMessageNeeded)
+        if (tunAdapterSourceReadyMessageNeeded)
+        {
+            EmitDiagnostic(
+                usedPowerShellFallback
+                    ? $"[stats] Traffic stats source is reporting counters from the Wintun adapter '{_tunAdapterName ?? XrayRuntimeDefaults.TunAdapterName}' via Get-NetAdapterStatistics."
+                    : $"[stats] Traffic stats source is reporting counters from the Wintun adapter '{_tunAdapterName ?? XrayRuntimeDefaults.TunAdapterName}'.");
+        }
+        else if (tunPowerShellFallbackMessageNeeded)
+        {
+            EmitDiagnostic($"[stats] Traffic stats source switched to Get-NetAdapterStatistics for the Wintun adapter '{_tunAdapterName ?? XrayRuntimeDefaults.TunAdapterName}'.");
+        }
+        else if (sourceReadyMessageNeeded)
         {
             EmitDiagnostic("[stats] Traffic stats source is reporting counters from Xray metrics.");
         }
@@ -320,6 +387,9 @@ public sealed class XrayTrafficStatsService : IXrayTrafficStatsService, IDisposa
             _lastSampleTimestamp = null;
             _baselinePending = true;
             _hasReportedSourceReady = false;
+            _hasReportedTunAdapterSourceReady = false;
+            _hasReportedTunPowerShellFallbackSourceReady = false;
+            _hasReportedTunAdapterMissing = false;
             _lastPollFailed = false;
             _lastFailureMessage = null;
         }
@@ -366,14 +436,10 @@ public sealed class XrayTrafficStatsService : IXrayTrafficStatsService, IDisposa
         }
 
         var found = false;
-        foreach (var tag in TrackedInboundTags)
+        foreach (var inboundTag in inboundElement.EnumerateObject())
         {
-            if (!inboundElement.TryGetProperty(tag, out var inboundTagElement))
-            {
-                continue;
-            }
-
             found = true;
+            var inboundTagElement = inboundTag.Value;
 
             if (inboundTagElement.TryGetProperty("uplink", out var uplinkElement)
                 && uplinkElement.TryGetInt64(out var uplink))
@@ -424,4 +490,165 @@ public sealed class XrayTrafficStatsService : IXrayTrafficStatsService, IDisposa
     {
         DiagnosticLogReceived?.Invoke(message);
     }
+
+    private async Task<TunTrafficSample?> TryReadTunAdapterCountersAsync(CancellationToken cancellationToken)
+    {
+        var adapterName = string.IsNullOrWhiteSpace(_tunAdapterName)
+            ? XrayRuntimeDefaults.TunAdapterName
+            : _tunAdapterName;
+
+        var networkInterface = FindTunNetworkInterface(adapterName, _tunAdapterInterfaceIndex);
+        if (networkInterface is not null)
+        {
+            try
+            {
+                var ipv4Stats = networkInterface.GetIPv4Statistics();
+                _hasReportedTunAdapterMissing = false;
+                return new TunTrafficSample(
+                    UploadBytes: ipv4Stats.BytesSent,
+                    DownloadBytes: ipv4Stats.BytesReceived,
+                    UsedPowerShellFallback: false);
+            }
+            catch (Exception exception)
+            {
+                EmitDiagnostic($"[stats] WARNING: Could not read .NET Wintun adapter statistics: {exception.Message}. Trying Get-NetAdapterStatistics...");
+            }
+        }
+
+        var fallbackSample = await TryReadTunAdapterCountersViaPowerShellAsync(adapterName, cancellationToken);
+        if (fallbackSample is not null)
+        {
+            _hasReportedTunAdapterMissing = false;
+            return fallbackSample;
+        }
+
+        if (!_hasReportedTunAdapterMissing)
+        {
+            _hasReportedTunAdapterMissing = true;
+            EmitDiagnostic($"[stats] WARNING: Wintun adapter '{adapterName}' was not found or did not expose statistics. Falling back to Xray metrics.");
+        }
+
+        return null;
+    }
+
+    private NetworkInterface? FindTunNetworkInterface(string adapterName, int? interfaceIndex)
+    {
+        var networkInterfaces = NetworkInterface.GetAllNetworkInterfaces();
+
+        if (interfaceIndex is { } ifIndex)
+        {
+            var exactByIndex = networkInterfaces.FirstOrDefault(ni =>
+            {
+                try
+                {
+                    return ni.GetIPProperties().GetIPv4Properties()?.Index == ifIndex;
+                }
+                catch
+                {
+                    return false;
+                }
+            });
+
+            if (exactByIndex is not null)
+            {
+                return exactByIndex;
+            }
+        }
+
+        var exactByName = networkInterfaces.FirstOrDefault(ni =>
+            string.Equals(ni.Name, adapterName, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(ni.Description, adapterName, StringComparison.OrdinalIgnoreCase));
+
+        if (exactByName is not null)
+        {
+            return exactByName;
+        }
+
+        return networkInterfaces.FirstOrDefault(ni =>
+            ni.Name.Contains("Wintun", StringComparison.OrdinalIgnoreCase)
+            || ni.Description.Contains("Wintun", StringComparison.OrdinalIgnoreCase)
+            || ni.Name.Contains("Mishon", StringComparison.OrdinalIgnoreCase)
+            || ni.Description.Contains("Mishon", StringComparison.OrdinalIgnoreCase));
+    }
+
+    private async Task<TunTrafficSample?> TryReadTunAdapterCountersViaPowerShellAsync(
+        string adapterName,
+        CancellationToken cancellationToken)
+    {
+        var interfaceIndexLiteral = _tunAdapterInterfaceIndex?.ToString() ?? "$null";
+        var escapedAdapterName = adapterName.Replace("'", "''", StringComparison.Ordinal);
+
+        var script = $$"""
+            $adapter = $null
+            $ifIndex = {{interfaceIndexLiteral}}
+            if ($ifIndex -ne $null) {
+                $adapter = Get-NetAdapter -IncludeHidden -InterfaceIndex $ifIndex -ErrorAction SilentlyContinue |
+                    Select-Object -First 1 Name, InterfaceDescription
+            }
+            if ($null -eq $adapter) {
+                $adapter = Get-NetAdapter -IncludeHidden -Name '{{escapedAdapterName}}' -ErrorAction SilentlyContinue |
+                    Select-Object -First 1 Name, InterfaceDescription
+            }
+            if ($null -eq $adapter) {
+                $adapter = Get-NetAdapter -IncludeHidden -ErrorAction SilentlyContinue |
+                    Where-Object {
+                        $_.Name -like '*Wintun*' -or
+                        $_.InterfaceDescription -like '*Wintun*' -or
+                        $_.Name -like '*Mishon*' -or
+                        $_.InterfaceDescription -like '*Mishon*'
+                    } |
+                    Select-Object -First 1 Name, InterfaceDescription
+            }
+            if ($null -eq $adapter -or [string]::IsNullOrWhiteSpace($adapter.Name)) { return }
+            $stats = Get-NetAdapterStatistics -IncludeHidden -Name $adapter.Name -ErrorAction SilentlyContinue |
+                Select-Object -First 1 ReceivedBytes, SentBytes
+            if ($null -eq $stats) { return }
+            [PSCustomObject]@{
+                Name = $adapter.Name
+                InterfaceDescription = $adapter.InterfaceDescription
+                ReceivedBytes = [int64]$stats.ReceivedBytes
+                SentBytes = [int64]$stats.SentBytes
+            } | ConvertTo-Json -Compress
+            """;
+
+        var encodedScript = Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(script));
+        var result = await _processRunner.RunAsync(
+            new ProcessExecutionRequest(
+                FileName: "powershell.exe",
+                Arguments: $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand {encodedScript}"),
+            cancellationToken);
+
+        if (result.ExitCode != 0 || string.IsNullOrWhiteSpace(result.StandardOutput))
+        {
+            return null;
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(result.StandardOutput.Trim());
+            var root = document.RootElement;
+            var resolvedName = root.TryGetProperty("Name", out var nameElement)
+                ? nameElement.GetString()
+                : null;
+
+            if (!string.IsNullOrWhiteSpace(resolvedName))
+            {
+                _tunAdapterName = resolvedName;
+            }
+
+            return new TunTrafficSample(
+                UploadBytes: root.GetProperty("SentBytes").GetInt64(),
+                DownloadBytes: root.GetProperty("ReceivedBytes").GetInt64(),
+                UsedPowerShellFallback: true);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private sealed record TunTrafficSample(
+        long UploadBytes,
+        long DownloadBytes,
+        bool UsedPowerShellFallback);
 }

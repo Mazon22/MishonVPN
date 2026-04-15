@@ -23,7 +23,10 @@ public sealed class XrayConfigBuilder : IXrayConfigBuilder
         "xray",
         "config.json");
 
-    public XrayConfigBuildResult Build(VpnProfile profile, LocalProxyOptions localProxyOptions)
+    public XrayConfigBuildResult Build(
+        VpnProfile profile,
+        LocalProxyOptions localProxyOptions,
+        VpnConnectionMode connectionMode)
     {
         ArgumentNullException.ThrowIfNull(profile);
         ArgumentNullException.ThrowIfNull(localProxyOptions);
@@ -39,6 +42,7 @@ public sealed class XrayConfigBuilder : IXrayConfigBuilder
             localProxyOptions,
             effectiveEncryption,
             effectiveNetwork,
+            connectionMode,
             maskSensitiveValues: false);
 
         var previewDocument = CreateDocument(
@@ -46,13 +50,15 @@ public sealed class XrayConfigBuilder : IXrayConfigBuilder
             localProxyOptions,
             effectiveEncryption,
             effectiveNetwork,
+            connectionMode,
             maskSensitiveValues: true);
 
         return new XrayConfigBuildResult(
             Json: JsonSerializer.Serialize(rawDocument, SerializerOptions),
             PreviewJson: JsonSerializer.Serialize(previewDocument, SerializerOptions),
-            Summary: BuildSummary(profile, localProxyOptions),
-            LocalProxyOptions: localProxyOptions);
+            Summary: BuildSummary(profile, localProxyOptions, connectionMode),
+            LocalProxyOptions: localProxyOptions,
+            ConnectionMode: connectionMode);
     }
 
     public async Task<string> WriteToAppDataAsync(
@@ -83,6 +89,7 @@ public sealed class XrayConfigBuilder : IXrayConfigBuilder
         LocalProxyOptions localProxyOptions,
         string encryption,
         string network,
+        VpnConnectionMode connectionMode,
         bool maskSensitiveValues)
     {
         var endpoint = profile.Endpoint;
@@ -135,28 +142,42 @@ public sealed class XrayConfigBuilder : IXrayConfigBuilder
                     ShortId: string.IsNullOrWhiteSpace(shortId) ? null : shortId,
                     SpiderX: spiderX)));
 
+        var inbounds = new List<XrayInbound>
+        {
+            new(
+                Tag: XrayRuntimeDefaults.SocksInboundTag,
+                Protocol: "socks",
+                Settings: new XraySocksInboundSettings(
+                    Auth: "noauth",
+                    Udp: true),
+                Listen: localProxyOptions.ListenAddress,
+                Port: localProxyOptions.SocksPort,
+                Sniffing: CreateSniffing()),
+            new(
+                Tag: XrayRuntimeDefaults.HttpInboundTag,
+                Protocol: "http",
+                Settings: new XrayHttpInboundSettings(
+                    AllowTransparent: false),
+                Listen: localProxyOptions.ListenAddress,
+                Port: localProxyOptions.HttpPort,
+                Sniffing: CreateSniffing())
+        };
+
+        if (connectionMode == VpnConnectionMode.Tun)
+        {
+            inbounds.Add(new XrayInbound(
+                Tag: XrayRuntimeDefaults.TunInboundTag,
+                Protocol: "tun",
+                Settings: new XrayTunInboundSettings(
+                    Name: XrayRuntimeDefaults.TunAdapterName,
+                    Mtu: XrayRuntimeDefaults.TunMtu,
+                    UserLevel: 0),
+                Sniffing: CreateSniffing()));
+        }
+
         return new XrayClientConfigDocument(
             Log: new XrayLog(Loglevel: "info"),
-            Inbounds:
-            [
-                new XrayInbound(
-                    Tag: "socks-in",
-                    Listen: localProxyOptions.ListenAddress,
-                    Port: localProxyOptions.SocksPort,
-                    Protocol: "socks",
-                    Settings: new XraySocksInboundSettings(
-                        Auth: "noauth",
-                        Udp: true),
-                    Sniffing: CreateSniffing()),
-                new XrayInbound(
-                    Tag: "http-in",
-                    Listen: localProxyOptions.ListenAddress,
-                    Port: localProxyOptions.HttpPort,
-                    Protocol: "http",
-                    Settings: new XrayHttpInboundSettings(
-                        AllowTransparent: false),
-                    Sniffing: CreateSniffing())
-            ],
+            Inbounds: inbounds,
             Outbounds:
             [
                 proxyOutbound,
@@ -209,6 +230,16 @@ public sealed class XrayConfigBuilder : IXrayConfigBuilder
                             "bittorrent"
                         ])
                 ]),
+            Dns: connectionMode == VpnConnectionMode.Tun
+                ? new XrayDns(
+                    Servers:
+                    [
+                        XrayRuntimeDefaults.TunPrimaryDnsServer,
+                        XrayRuntimeDefaults.TunSecondaryDnsServer,
+                        "localhost"
+                    ],
+                    QueryStrategy: "UseIPv4")
+                : null,
             Metrics: new XrayMetrics(
                 Tag: XrayRuntimeDefaults.MetricsTag,
                 Listen: XrayRuntimeDefaults.MetricsListenEndpoint),
@@ -233,12 +264,16 @@ public sealed class XrayConfigBuilder : IXrayConfigBuilder
             ]);
     }
 
-    private static string BuildSummary(VpnProfile profile, LocalProxyOptions localProxyOptions)
+    private static string BuildSummary(
+        VpnProfile profile,
+        LocalProxyOptions localProxyOptions,
+        VpnConnectionMode connectionMode)
     {
         var endpoint = profile.Endpoint;
         var lines = new List<string>
         {
             "Xray config preview is ready for VLESS + REALITY + TCP.",
+            $"Connection mode: {(connectionMode == VpnConnectionMode.Tun ? "TUN mode" : "Proxy mode")}",
             $"Remote endpoint: {endpoint.HostPort}",
             $"Profile label: {profile.ProfileLabelDisplay}",
             $"UUID: {MaskValue(endpoint.UserId.ToString("D"), prefixLength: 8, suffixLength: 4)}",
@@ -251,6 +286,13 @@ public sealed class XrayConfigBuilder : IXrayConfigBuilder
             $"Xray metrics: {XrayRuntimeDefaults.MetricsListenEndpoint}/debug/vars",
             "The preview masks sensitive values. Copying or writing uses the full config."
         };
+
+        if (connectionMode == VpnConnectionMode.Tun)
+        {
+            lines.Insert(2, $"TUN adapter: {XrayRuntimeDefaults.TunAdapterName} (MTU {XrayRuntimeDefaults.TunMtu})");
+            lines.Insert(3, $"TUN DNS: {XrayRuntimeDefaults.TunPrimaryDnsServer}, {XrayRuntimeDefaults.TunSecondaryDnsServer} via the tunnel");
+            lines.Add($"TUN runtime requirement: {XrayRuntimeDefaults.WintunDllName} must be present next to xray.exe.");
+        }
 
         return string.Join(Environment.NewLine, lines);
     }

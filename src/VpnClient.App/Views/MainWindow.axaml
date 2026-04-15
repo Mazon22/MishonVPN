@@ -2,561 +2,1119 @@
     x:Class="VpnClient.App.Views.MainWindow"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:VpnClient.App.Controls"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:vm="using:VpnClient.App.ViewModels"
     x:DataType="vm:MainWindowViewModel"
-    Width="1240"
-    Height="820"
-    MinWidth="1000"
-    MinHeight="700"
+    Width="1280"
+    Height="860"
+    MinWidth="1120"
+    MinHeight="720"
     Title="Mishon VPN"
     Icon="/Assets/MishonVpn.ico"
     WindowStartupLocation="CenterScreen"
     mc:Ignorable="d">
-  <Design.DataContext>
-    <vm:MainWindowViewModel />
-  </Design.DataContext>
-
-  <Grid RowDefinitions="Auto,*">
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" MinHeight="0" />
+      <RowDefinition Height="6" />
+      <RowDefinition Height="220" MinHeight="36" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
     <Border
-        Margin="24,24,24,0"
-        Padding="28"
-        Classes="card">
-      <Border.Background>
-        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-          <GradientStop Color="#162236" Offset="0" />
-          <GradientStop Color="#0D1727" Offset="0.55" />
-          <GradientStop Color="#0A1320" Offset="1" />
-        </LinearGradientBrush>
-      </Border.Background>
-
-      <Grid ColumnDefinitions="*,Auto">
-        <StackPanel Spacing="10">
-          <TextBlock Classes="label" Text="WINDOWS DESKTOP VPN" />
+        Margin="8,8,8,0"
+        Padding="10,8"
+        Classes="toolbar">
+      <Grid ColumnDefinitions="250,*,Auto,Auto">
+        <StackPanel
+            VerticalAlignment="Center"
+            Spacing="2">
           <TextBlock
-              FontSize="30"
-              FontWeight="SemiBold"
+              Classes="pageTitle"
               Text="Mishon VPN" />
           <TextBlock
-              MaxWidth="680"
-              Classes="muted"
-              FontSize="13"
-              Text="{Binding ProfileSummaryNote}"
-              TextWrapping="Wrap" />
+              Classes="caption"
+              Text="{Binding SavedProfileDisplayName}"
+              TextTrimming="CharacterEllipsis" />
         </StackPanel>
 
-        <Border
+        <TextBlock
             Grid.Column="1"
-            Padding="14,12"
+            Margin="18,0,0,0"
             VerticalAlignment="Center"
-            Background="#101A2A"
-            BorderBrush="{StaticResource CardBorderBrush}"
-            BorderThickness="1"
-            CornerRadius="16">
-          <StackPanel Orientation="Horizontal" Spacing="10">
-            <Border
-                Width="10"
-                Height="10"
-                Margin="0,4,0,0"
-                Background="{Binding StatusBrush}"
-                CornerRadius="999" />
-            <StackPanel Spacing="2">
-              <TextBlock Classes="label" Text="CURRENT STATUS" />
+            Classes="helper"
+            Text="{Binding SelectedEndpointStatusText}"
+            TextTrimming="CharacterEllipsis"
+            ToolTip.Tip="{Binding SelectedEndpointStatusText}" />
+
+        <StackPanel
+            Grid.Column="2"
+            Margin="18,0,0,0"
+            VerticalAlignment="Center"
+            IsEnabled="{Binding CanEditParameters}"
+            Orientation="Horizontal"
+            Spacing="14">
+          <RadioButton
+              GroupName="ToolbarMode"
+              IsChecked="{Binding IsProxyModeSelected}"
+              Content="Proxy" />
+          <RadioButton
+              GroupName="ToolbarMode"
+              IsChecked="{Binding IsTunModeSelected}"
+              Content="TUN" />
+          <CheckBox
+              IsEnabled="{Binding CanEditSystemProxySetting}"
+              IsChecked="{Binding UseSystemProxy}"
+              Content="System proxy" />
+        </StackPanel>
+
+        <StackPanel
+            Grid.Column="3"
+            Margin="18,0,0,0"
+            Orientation="Horizontal"
+            Spacing="6">
+          <Button
+              Classes="primary"
+              MinWidth="84"
+              IsEnabled="{Binding IsConnectButtonEnabled}"
+              Command="{Binding ConnectCommand}"
+              Content="Connect" />
+          <Button
+              MinWidth="92"
+              IsEnabled="{Binding IsDisconnectButtonEnabled}"
+              Command="{Binding DisconnectCommand}"
+              Content="Disconnect" />
+          <Button
+              MinWidth="114"
+              Command="{Binding FullDisconnectCommand}"
+              Content="Full disconnect" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <Border
+        Grid.Row="1"
+        Margin="8,8,8,0"
+        Padding="8,6"
+        Classes="pane"
+        IsVisible="{Binding HasStartupRecoveryWarning}">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock
+            Classes="helper"
+            Text="{Binding StartupRecoveryWarningText}"
+            TextWrapping="Wrap" />
+        <Button
+            Grid.Column="1"
+            Margin="10,0,0,0"
+            Classes="quiet"
+            IsVisible="{Binding CanRestartToFinishStartupRecovery}"
+            Command="{Binding RestartAsAdministratorCommand}"
+            Content="Restart as Administrator" />
+      </Grid>
+    </Border>
+
+    <TabControl
+        Grid.Row="2"
+        MinHeight="0"
+        Margin="8,8,8,0">
+      <TabItem Header="Profiles">
+        <Grid
+            Margin="0,6,0,0"
+            ColumnDefinitions="*,388">
+          <Border
+              Padding="0"
+              Classes="panel">
+            <Grid RowDefinitions="Auto,*">
+              <Grid
+                  Margin="10,8,10,8"
+                  ColumnDefinitions="84,220,*,110,110">
+                <TextBlock Classes="gridHeader" Text="Protocol" />
+                <TextBlock Grid.Column="1" Classes="gridHeader" Text="Address" />
+                <TextBlock Grid.Column="2" Classes="gridHeader" Text="Name" />
+                <TextBlock Grid.Column="3" Classes="gridHeader" Text="Status" />
+                <TextBlock Grid.Column="4" Classes="gridHeader" Text="Traffic" />
+              </Grid>
+
+              <Border
+                  Grid.Row="1"
+                  BorderBrush="{StaticResource LineBrush}"
+                  BorderThickness="0,1,0,0">
+                <ListBox SelectedIndex="0">
+                  <ListBoxItem>
+                    <Grid
+                        Height="32"
+                        Margin="0"
+                        ColumnDefinitions="84,220,*,110,110">
+                      <Border
+                          Grid.ColumnSpan="5"
+                          Background="Transparent" />
+                      <TextBlock
+                          Margin="10,0,0,0"
+                          VerticalAlignment="Center"
+                          Text="VLESS" />
+                      <TextBlock
+                          Grid.Column="1"
+                          Margin="4,0,0,0"
+                          VerticalAlignment="Center"
+                          Text="{Binding CurrentProfile.Endpoint.HostPort}"
+                          TextTrimming="CharacterEllipsis"
+                          ToolTip.Tip="{Binding CurrentProfile.Endpoint.HostPort}" />
+                      <TextBlock
+                          Grid.Column="2"
+                          Margin="4,0,0,0"
+                          VerticalAlignment="Center"
+                          Text="{Binding SavedProfileDisplayName}"
+                          TextTrimming="CharacterEllipsis"
+                          ToolTip.Tip="{Binding SavedProfileDisplayName}" />
+                      <TextBlock
+                          Grid.Column="3"
+                          Margin="4,0,0,0"
+                          VerticalAlignment="Center"
+                          Text="{Binding StatusText}"
+                          TextTrimming="CharacterEllipsis" />
+                      <TextBlock
+                          Grid.Column="4"
+                          Margin="4,0,10,0"
+                          VerticalAlignment="Center"
+                          Text="{Binding SessionDownloadText}"
+                          TextTrimming="CharacterEllipsis" />
+                    </Grid>
+                  </ListBoxItem>
+                </ListBox>
+              </Border>
+            </Grid>
+          </Border>
+
+          <ScrollViewer
+              Grid.Column="1"
+              Margin="8,0,0,0"
+              MinWidth="388"
+              HorizontalScrollBarVisibility="Disabled"
+              VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="8">
+              <Border
+                  Padding="12"
+                  Classes="panel">
+                <StackPanel Spacing="10">
+                  <TextBlock
+                      Classes="sectionTitle"
+                      Text="Selected profile" />
+
+                  <Grid ColumnDefinitions="120,*" RowDefinitions="Auto,8,Auto,8,Auto,8,Auto">
+                    <TextBlock Classes="caption" Text="Name" />
+                    <TextBlock
+                        Grid.Column="1"
+                        Classes="value"
+                        Text="{Binding SavedProfileDisplayName}"
+                        TextTrimming="CharacterEllipsis"
+                        ToolTip.Tip="{Binding SavedProfileDisplayName}" />
+
+                    <TextBlock Grid.Row="2" Classes="caption" Text="Endpoint" />
+                    <TextBlock
+                        Grid.Row="2"
+                        Grid.Column="1"
+                        Classes="value"
+                        Text="{Binding CurrentProfile.Endpoint.HostPort}"
+                        TextTrimming="CharacterEllipsis"
+                        ToolTip.Tip="{Binding CurrentProfile.Endpoint.HostPort}" />
+
+                    <TextBlock Grid.Row="4" Classes="caption" Text="Security" />
+                    <TextBlock
+                        Grid.Row="4"
+                        Grid.Column="1"
+                        Classes="value"
+                        Text="{Binding SavedProfileSecurity}" />
+
+                    <TextBlock Grid.Row="6" Classes="caption" Text="UUID" />
+                    <TextBlock
+                        Grid.Row="6"
+                        Grid.Column="1"
+                        Classes="monoValue"
+                        Text="{Binding SavedProfileMaskedUuid}"
+                        TextTrimming="CharacterEllipsis"
+                        ToolTip.Tip="{Binding SavedProfileMaskedUuid}" />
+                  </Grid>
+                </StackPanel>
+              </Border>
+
+              <Border
+                  Padding="12"
+                  IsEnabled="{Binding CanEditParameters}"
+                  Classes="panel">
+                <StackPanel Spacing="10">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock
+                        Classes="sectionTitle"
+                        VerticalAlignment="Center"
+                        Text="Import VLESS URI" />
+                    <Button
+                        Grid.Column="1"
+                        Classes="quiet"
+                        Command="{Binding ParseVlessUriCommand}"
+                        Content="Parse" />
+                  </Grid>
+
+                  <TextBox
+                      Classes="multiLine"
+                      AcceptsReturn="True"
+                      FontFamily="Consolas"
+                      FontSize="11"
+                      ScrollViewer.AllowAutoHide="False"
+                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                      Text="{Binding VlessUriEditorText, Mode=TwoWay}"
+                      TextWrapping="Wrap"
+                      VerticalContentAlignment="Top"
+                      ScrollViewer.VerticalScrollBarVisibility="Auto"
+                      Watermark="vless://uuid@host:port?encryption=none&amp;security=reality&amp;type=tcp#Label" />
+
+                  <TextBlock
+                      IsVisible="{Binding HasValidationError}"
+                      Foreground="{StaticResource DangerBrush}"
+                      FontSize="12"
+                      Text="{Binding ValidationError}"
+                      TextWrapping="Wrap" />
+                </StackPanel>
+              </Border>
+
+              <Border
+                  Padding="12"
+                  IsEnabled="{Binding CanEditParameters}"
+                  Classes="panel">
+                <StackPanel Spacing="10">
+                  <TextBlock
+                      Classes="sectionTitle"
+                      Text="Profile actions" />
+
+                  <Grid ColumnDefinitions="*,Auto,Auto">
+                    <TextBox
+                        IsEnabled="{Binding HasSavedProfile}"
+                        Text="{Binding SavedProfileNameInput, Mode=TwoWay}"
+                        ToolTip.Tip="{Binding SavedProfileNameInput}"
+                        Watermark="Rename profile" />
+                    <Button
+                        Grid.Column="1"
+                        Margin="8,0,0,0"
+                        Classes="quiet"
+                        IsEnabled="{Binding HasSavedProfile}"
+                        Command="{Binding RenameProfileCommand}"
+                        Content="Save" />
+                    <Button
+                        Grid.Column="2"
+                        Margin="8,0,0,0"
+                        Classes="quiet"
+                        IsEnabled="{Binding HasSavedProfile}"
+                        Command="{Binding ClearSavedProfileCommand}"
+                        Content="Clear" />
+                  </Grid>
+
+                  <TextBlock
+                      IsVisible="{Binding HasProfileNameEditError}"
+                      Foreground="{StaticResource DangerBrush}"
+                      FontSize="12"
+                      Text="{Binding ProfileNameEditError}"
+                      TextWrapping="Wrap" />
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </ScrollViewer>
+        </Grid>
+      </TabItem>
+      <TabItem Header="Settings">
+        <Grid
+            Margin="0,6,0,0"
+            ColumnDefinitions="*,380"
+            RowDefinitions="Auto,8,*">
+          <Border
+              Padding="12"
+              IsEnabled="{Binding CanEditParameters}"
+              Classes="panel">
+            <StackPanel Spacing="12">
               <TextBlock
-                  FontSize="15"
-                  FontWeight="SemiBold"
-                  Text="{Binding StatusText}" />
+                  Classes="sectionTitle"
+                  Text="Proxy" />
+
+              <Grid ColumnDefinitions="Auto,*">
+                <CheckBox
+                    VerticalAlignment="Top"
+                    IsEnabled="{Binding CanEditSystemProxySetting}"
+                    IsChecked="{Binding UseSystemProxy}" />
+                <StackPanel
+                    Grid.Column="1"
+                    Margin="10,0,0,0"
+                    Spacing="3">
+                  <TextBlock
+                      Classes="value"
+                      Text="Use system proxy" />
+                  <TextBlock
+                      Classes="helper"
+                      Text="Routes browser and desktop HTTP traffic through the local proxy."
+                      TextWrapping="Wrap" />
+                </StackPanel>
+              </Grid>
+
+              <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto">
+                <TextBlock Classes="caption" Text="SOCKS5 port" />
+                <TextBlock Grid.Column="1" Classes="caption" Text="HTTP port" />
+                <TextBox
+                    Grid.Row="1"
+                    MinWidth="0"
+                    Text="{Binding SocksProxyPortText, Mode=TwoWay}" />
+                <TextBox
+                    Grid.Row="1"
+                    Grid.Column="1"
+                    Margin="8,0,0,0"
+                    MinWidth="0"
+                    Text="{Binding HttpProxyPortText, Mode=TwoWay}" />
+              </Grid>
+            </StackPanel>
+          </Border>
+
+          <Border
+              Grid.Column="1"
+              Margin="8,0,0,0"
+              Padding="12"
+              Classes="panel">
+            <StackPanel Spacing="12">
+              <TextBlock
+                  Classes="sectionTitle"
+                  Text="Mode" />
+
+              <StackPanel Spacing="8">
+                <RadioButton
+                    GroupName="SettingsConnectionMode"
+                    IsEnabled="{Binding CanEditParameters}"
+                    IsChecked="{Binding IsProxyModeSelected}"
+                    Content="Proxy mode" />
+                <RadioButton
+                    GroupName="SettingsConnectionMode"
+                    IsEnabled="{Binding CanEditParameters}"
+                    IsChecked="{Binding IsTunModeSelected}"
+                    Content="TUN mode" />
+              </StackPanel>
+
+              <TextBlock
+                  Classes="helper"
+                  Text="{Binding TunModeStatusText}"
+                  TextWrapping="Wrap" />
+
+              <Button
+                  HorizontalAlignment="Left"
+                  Classes="quiet"
+                  IsEnabled="{Binding CanEditParameters}"
+                  IsVisible="{Binding CanRestartAsAdministrator}"
+                  Command="{Binding RestartAsAdministratorCommand}"
+                  Content="Restart as Administrator" />
+
+              <TextBlock
+                  IsVisible="{Binding HasValidationError}"
+                  Foreground="{StaticResource DangerBrush}"
+                  FontSize="12"
+                  Text="{Binding ValidationError}"
+                  TextWrapping="Wrap" />
+            </StackPanel>
+          </Border>
+
+          <Border
+              Grid.Row="2"
+              Padding="12"
+              IsEnabled="{Binding CanEditParameters}"
+              Classes="panel">
+            <StackPanel Spacing="12">
+              <TextBlock
+                  Classes="sectionTitle"
+                  Text="Application" />
+
+              <Grid ColumnDefinitions="Auto,*">
+                <CheckBox IsChecked="{Binding CloseToTray}" />
+                <StackPanel
+                    Grid.Column="1"
+                    Margin="10,0,0,0"
+                    Spacing="3">
+                  <TextBlock
+                      Classes="value"
+                      Text="Close to tray" />
+                  <TextBlock
+                      Classes="helper"
+                      Text="{Binding LifecycleSummaryText}"
+                      TextWrapping="Wrap" />
+                </StackPanel>
+              </Grid>
+
+              <Grid ColumnDefinitions="Auto,*">
+                <CheckBox IsChecked="{Binding KeepXrayRunningAfterFailedProbe}" />
+                <StackPanel
+                    Grid.Column="1"
+                    Margin="10,0,0,0"
+                    Spacing="3">
+                  <TextBlock
+                      Classes="value"
+                      Text="Keep Xray running after failed probe" />
+                  <TextBlock
+                      Classes="helper"
+                      Text="Use this only for runtime comparison and deep troubleshooting."
+                      TextWrapping="Wrap" />
+                </StackPanel>
+              </Grid>
+            </StackPanel>
+          </Border>
+
+          <Border
+              Grid.Row="2"
+              Grid.Column="1"
+              Margin="8,0,0,0"
+              Padding="12"
+              Classes="panel">
+            <Grid RowDefinitions="Auto,10,*">
+              <TextBlock
+                  Classes="sectionTitle"
+                  Text="Tools" />
+
+              <ScrollViewer
+                  Grid.Row="2"
+                  HorizontalScrollBarVisibility="Disabled"
+                  VerticalScrollBarVisibility="Auto">
+                <StackPanel Spacing="12">
+                  <StackPanel Spacing="6">
+                    <TextBlock
+                        Classes="caption"
+                        Text="Profile tools" />
+                    <Button
+                        Classes="quiet"
+                        IsEnabled="{Binding CanEditParameters}"
+                        Command="{Binding ParseVlessUriCommand}"
+                        Content="Parse current URI" />
+                  </StackPanel>
+
+                  <StackPanel Spacing="6">
+                    <TextBlock
+                        Classes="caption"
+                        Text="Xray / config tools" />
+                    <Grid ColumnDefinitions="*,*">
+                      <Button
+                          Classes="quiet"
+                          IsEnabled="{Binding CanEditParameters}"
+                          Command="{Binding GenerateXrayConfigCommand}"
+                          Content="Generate" />
+                      <Button
+                          Grid.Column="1"
+                          Margin="8,0,0,0"
+                          IsEnabled="{Binding HasGeneratedConfig}"
+                          Command="{Binding CopyGeneratedConfigCommand}"
+                          Content="Copy config" />
+                    </Grid>
+
+                    <Grid ColumnDefinitions="*,*">
+                      <Button
+                          IsEnabled="{Binding CanUseGeneratedConfigTools}"
+                          Command="{Binding WriteGeneratedConfigToAppDataCommand}"
+                          Content="Write to AppData" />
+                      <Button
+                          Grid.Column="1"
+                          Margin="8,0,0,0"
+                          IsEnabled="{Binding HasGeneratedConfigPath}"
+                          Command="{Binding CopyGeneratedConfigPathCommand}"
+                          Content="Copy config path" />
+                    </Grid>
+                  </StackPanel>
+
+                  <StackPanel Spacing="6">
+                    <TextBlock
+                        Classes="caption"
+                        Text="Generated paths" />
+                    <TextBlock
+                        Classes="helper"
+                        Text="Generated config path"
+                        TextWrapping="Wrap" />
+                    <TextBlock
+                        Classes="monoValue"
+                        Text="{Binding GeneratedConfigPath}"
+                        TextTrimming="CharacterEllipsis"
+                        ToolTip.Tip="{Binding GeneratedConfigPath}" />
+                    <TextBlock
+                        Classes="helper"
+                        Text="Diagnostics folder"
+                        TextWrapping="Wrap" />
+                    <TextBlock
+                        Classes="monoValue"
+                        Text="{Binding DiagnosticsFolderPath}"
+                        TextTrimming="CharacterEllipsis"
+                        ToolTip.Tip="{Binding DiagnosticsFolderPath}" />
+                  </StackPanel>
+
+                  <StackPanel Spacing="6">
+                    <TextBlock
+                        Classes="caption"
+                        Text="Config preview" />
+                    <TextBlock
+                        Classes="helper"
+                        Text="{Binding GeneratedConfigSummary}"
+                        TextWrapping="Wrap" />
+                    <Border
+                        Padding="8"
+                        Classes="pane">
+                      <TextBox
+                          AcceptsReturn="True"
+                          Background="Transparent"
+                          BorderThickness="0"
+                          FontFamily="Consolas"
+                          FontSize="11"
+                          Height="220"
+                          IsReadOnly="True"
+                          Padding="0"
+                          ScrollViewer.AllowAutoHide="False"
+                          ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                          ScrollViewer.VerticalScrollBarVisibility="Auto"
+                          Text="{Binding GeneratedConfigPreview}"
+                          TextWrapping="NoWrap"
+                          VerticalContentAlignment="Top" />
+                    </Border>
+                  </StackPanel>
+
+                  <StackPanel Spacing="6">
+                    <TextBlock
+                        Classes="caption"
+                        Text="Diagnostics" />
+                    <Grid ColumnDefinitions="*,*">
+                      <Button
+                          Command="{Binding SaveFullRuntimeDiagnosticsCommand}"
+                          Content="Save diagnostics" />
+                      <Button
+                          Grid.Column="1"
+                          Margin="8,0,0,0"
+                          Command="{Binding OpenDiagnosticsFolderCommand}"
+                          Content="Open diagnostics folder" />
+                    </Grid>
+                  </StackPanel>
+                </StackPanel>
+              </ScrollViewer>
+            </Grid>
+          </Border>
+        </Grid>
+        </TabItem>
+      <TabItem Header="Routing">
+        <Grid
+            Margin="0,6,0,0"
+            ColumnDefinitions="*,380"
+            RowDefinitions="Auto,8,*">
+          <Border
+              Padding="12"
+              Classes="panel">
+            <StackPanel Spacing="10">
+              <TextBlock
+                  Classes="sectionTitle"
+                  Text="Connection state" />
+
+              <Grid ColumnDefinitions="140,*" RowDefinitions="Auto,6,Auto,6,Auto,6,Auto,6,Auto">
+                <TextBlock Classes="caption" Text="State" />
+                <TextBlock Grid.Column="1" Classes="value" Text="{Binding StatusText}" />
+
+                <TextBlock Grid.Row="2" Classes="caption" Text="Mode" />
+                <TextBlock Grid.Row="2" Grid.Column="1" Classes="value" Text="{Binding SelectedConnectionModeText}" />
+
+                <TextBlock Grid.Row="4" Classes="caption" Text="Profile" />
+                <TextBlock Grid.Row="4" Grid.Column="1" Classes="value" Text="{Binding SavedProfileDisplayName}" />
+
+                <TextBlock Grid.Row="6" Classes="caption" Text="Server" />
+                <TextBlock
+                    Grid.Row="6"
+                    Grid.Column="1"
+                    Classes="value"
+                    Text="{Binding CurrentProfile.Endpoint.HostPort}"
+                    TextTrimming="CharacterEllipsis"
+                    ToolTip.Tip="{Binding CurrentProfile.Endpoint.HostPort}" />
+
+                <TextBlock Grid.Row="8" Classes="caption" Text="Security" />
+                <TextBlock Grid.Row="8" Grid.Column="1" Classes="value" Text="{Binding SavedProfileSecurity}" />
+              </Grid>
+            </StackPanel>
+          </Border>
+
+          <Border
+              Grid.Column="1"
+              Margin="8,0,0,0"
+              Padding="12"
+              Classes="panel">
+            <StackPanel Spacing="10">
+              <TextBlock
+                  Classes="sectionTitle"
+                  Text="Exit route" />
+
+              <Grid ColumnDefinitions="140,*" RowDefinitions="Auto,6,Auto,6,Auto">
+                <TextBlock Classes="caption" Text="Exit IP" />
+                <TextBlock Grid.Column="1" Classes="monoValue" Text="{Binding ExitIpText}" />
+
+                <TextBlock Grid.Row="2" Classes="caption" Text="Country" />
+                <StackPanel
+                    Grid.Row="2"
+                    Grid.Column="1"
+                    Orientation="Horizontal"
+                    Spacing="8">
+                  <TextBlock Text="{Binding VpnCountryFlag}" />
+                  <TextBlock Classes="value" Text="{Binding VpnCountryText}" />
+                </StackPanel>
+
+                <TextBlock Grid.Row="4" Classes="caption" Text="Generated config" />
+                <TextBlock
+                    Grid.Row="4"
+                    Grid.Column="1"
+                    Classes="helper"
+                    Text="{Binding GeneratedConfigPath}"
+                    ToolTip.Tip="{Binding GeneratedConfigPath}"
+                    TextWrapping="Wrap" />
+              </Grid>
+            </StackPanel>
+          </Border>
+
+          <Border
+              Grid.Row="2"
+              Padding="12"
+              Classes="panel">
+            <StackPanel Spacing="10">
+              <TextBlock
+                  Classes="sectionTitle"
+                  Text="Traffic" />
+
+              <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,8,Auto">
+                <StackPanel Spacing="4">
+                  <TextBlock Classes="caption" Text="Download speed" />
+                  <TextBlock Classes="value" Text="{Binding DownloadSpeedText}" />
+                </StackPanel>
+
+                <StackPanel
+                    Grid.Column="1"
+                    Margin="8,0,0,0"
+                    Spacing="4">
+                  <TextBlock Classes="caption" Text="Upload speed" />
+                  <TextBlock Classes="value" Text="{Binding UploadSpeedText}" />
+                </StackPanel>
+
+                <StackPanel
+                    Grid.Row="2"
+                    Spacing="4">
+                  <TextBlock Classes="caption" Text="Session download" />
+                  <TextBlock Classes="monoValue" Text="{Binding SessionDownloadText}" />
+                </StackPanel>
+
+                <StackPanel
+                    Grid.Row="2"
+                    Grid.Column="1"
+                    Margin="8,0,0,0"
+                    Spacing="4">
+                  <TextBlock Classes="caption" Text="Session upload" />
+                  <TextBlock Classes="monoValue" Text="{Binding SessionUploadText}" />
+                </StackPanel>
+              </Grid>
+            </StackPanel>
+          </Border>
+
+          <Border
+              Grid.Row="2"
+              Grid.Column="1"
+              Margin="8,0,0,0"
+              Padding="12"
+              Classes="panel">
+            <StackPanel Spacing="10">
+              <TextBlock
+                  Classes="sectionTitle"
+                  Text="Local endpoints" />
+
+              <Grid ColumnDefinitions="140,*" RowDefinitions="Auto,6,Auto,6,Auto">
+                <TextBlock Classes="caption" Text="SOCKS5" />
+                <TextBlock
+                    Grid.Column="1"
+                    Classes="monoValue"
+                    Text="{Binding SocksProxyPortText}" />
+
+                <TextBlock Grid.Row="2" Classes="caption" Text="HTTP" />
+                <TextBlock
+                    Grid.Row="2"
+                    Grid.Column="1"
+                    Classes="monoValue"
+                    Text="{Binding HttpProxyPortText}" />
+
+                <TextBlock Grid.Row="4" Classes="caption" Text="Notes" />
+                <TextBlock
+                    Grid.Row="4"
+                    Grid.Column="1"
+                    Classes="helper"
+                    Text="{Binding ProfileSummaryNote}"
+                    TextWrapping="Wrap" />
+              </Grid>
+            </StackPanel>
+          </Border>
+        </Grid>
+        </TabItem>
+    </TabControl>
+
+    <GridSplitter
+        Grid.Row="3"
+        Margin="8,0,8,0"
+        HorizontalAlignment="Stretch"
+        ResizeDirection="Rows"
+        ResizeBehavior="PreviousAndNext" />
+
+    <TabControl
+        Grid.Row="4"
+        MinHeight="36"
+        Margin="8,0,8,0">
+      <TabItem Header="Logs">
+        <Grid
+            Margin="0,6,0,0"
+            RowDefinitions="Auto,*">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock
+                Classes="sectionTitle"
+                VerticalAlignment="Center"
+                Text="Runtime log" />
+            <Button
+                Grid.Column="1"
+                Classes="quiet"
+                Command="{Binding CopyLogsCommand}"
+                Content="Copy logs" />
+          </Grid>
+
+          <Border
+              Grid.Row="1"
+              Margin="0,8,0,0"
+              Classes="panel">
+            <ListBox
+                Background="Transparent"
+                BorderThickness="0"
+                ItemsSource="{Binding LogEntries}"
+                ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                ScrollViewer.VerticalScrollBarVisibility="Auto"
+                SelectionMode="Single">
+              <ListBox.ItemTemplate>
+                <DataTemplate>
+                  <TextBlock
+                      Margin="8,6,8,0"
+                      FontFamily="Consolas"
+                      FontSize="11"
+                      Foreground="{StaticResource TextPrimaryBrush}"
+                      Text="{Binding .}"
+                      TextWrapping="Wrap" />
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </Border>
+        </Grid>
+      </TabItem>
+      <TabItem Header="Connections">
+        <Grid
+            Margin="0,6,0,0"
+            RowDefinitions="Auto,*">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock
+                Classes="sectionTitle"
+                VerticalAlignment="Center"
+                Text="Runtime connections" />
+            <TextBlock
+                Grid.Column="1"
+                Classes="helper"
+                VerticalAlignment="Center"
+                Text="Exact TUN flows when available. Proxy mode remains best-effort." />
+          </Grid>
+
+          <Border
+              Grid.Row="1"
+              Margin="0,8,0,0"
+              Classes="panel">
+            <Grid RowDefinitions="Auto,*">
+              <Grid
+                  Margin="8,8,8,6"
+                  ColumnDefinitions="3*,2*,110,100,110">
+                <TextBlock Classes="gridHeader" Text="Destination" />
+                <TextBlock Grid.Column="1" Classes="gridHeader" Text="Process" />
+                <TextBlock Grid.Column="2" Classes="gridHeader" Text="Protocol" />
+                <TextBlock Grid.Column="3" Classes="gridHeader" Text="Outbound" />
+                <TextBlock Grid.Column="4" Classes="gridHeader" Text="Traffic" />
+              </Grid>
+
+              <ListBox
+                  Grid.Row="1"
+                  Background="Transparent"
+                  BorderThickness="0"
+                  IsVisible="{Binding HasRuntimeConnections}"
+                  ItemsSource="{Binding RuntimeConnections}"
+                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                  ScrollViewer.VerticalScrollBarVisibility="Auto"
+                  SelectionMode="Single">
+                <ListBox.ItemTemplate>
+                  <DataTemplate>
+                    <Grid
+                        Height="28"
+                        ColumnDefinitions="3*,2*,110,100,110">
+                      <TextBlock
+                          Margin="8,0,8,0"
+                          VerticalAlignment="Center"
+                          Text="{Binding Destination}"
+                          TextTrimming="CharacterEllipsis"
+                          ToolTip.Tip="{Binding Destination}" />
+                      <TextBlock
+                          Grid.Column="1"
+                          Margin="8,0,8,0"
+                          VerticalAlignment="Center"
+                          Text="{Binding ProcessName}"
+                          TextTrimming="CharacterEllipsis"
+                          ToolTip.Tip="{Binding ProcessName}" />
+                      <TextBlock
+                          Grid.Column="2"
+                          Margin="8,0,8,0"
+                          VerticalAlignment="Center"
+                          Text="{Binding Protocol}" />
+                      <TextBlock
+                          Grid.Column="3"
+                          Margin="8,0,8,0"
+                          VerticalAlignment="Center"
+                          Text="{Binding Outbound}" />
+                      <TextBlock
+                          Grid.Column="4"
+                          Margin="8,0,8,0"
+                          VerticalAlignment="Center"
+                          Text="{Binding TrafficText}"
+                          ToolTip.Tip="{Binding TrafficText}" />
+                    </Grid>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+
+              <TextBlock
+                  Grid.Row="1"
+                  Margin="12"
+                  Classes="helper"
+                  IsVisible="{Binding HasNoRuntimeConnections}"
+                  Text="Connections will appear here when apps start using the tunnel."
+                  TextWrapping="Wrap" />
+            </Grid>
+          </Border>
+        </Grid>
+      </TabItem>
+      <TabItem Header="Traffic graph">
+        <Grid
+            Margin="0,6,0,0"
+            RowDefinitions="Auto,*">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock
+                Classes="sectionTitle"
+                VerticalAlignment="Center"
+                Text="Traffic graph" />
+            <StackPanel
+                Grid.Column="1"
+                Orientation="Horizontal"
+                Spacing="12">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Border
+                    Width="10"
+                    Height="10"
+                    CornerRadius="2"
+                    Background="{StaticResource AccentBrush}" />
+                <TextBlock Classes="helper" Text="Download" />
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <Border
+                    Width="10"
+                    Height="10"
+                    CornerRadius="2"
+                    Background="{StaticResource SuccessBrush}" />
+                <TextBlock Classes="helper" Text="Upload" />
+              </StackPanel>
+            </StackPanel>
+          </Grid>
+
+          <Border
+              Grid.Row="1"
+              Margin="0,8,0,0"
+              Padding="12"
+              Classes="panel">
+            <Grid ColumnDefinitions="Auto,*" RowDefinitions="*,Auto">
+              <Grid RowDefinitions="Auto,*,Auto">
+                <TextBlock
+                    Classes="caption"
+                    Text="{Binding TrafficGraphTopScaleText}" />
+                <TextBlock
+                    Grid.Row="1"
+                    VerticalAlignment="Center"
+                    Classes="caption"
+                    Text="{Binding TrafficGraphMidScaleText}" />
+                <TextBlock
+                    Grid.Row="2"
+                    Classes="caption"
+                    Text="0 B/s" />
+              </Grid>
+
+              <Grid
+                  Grid.Column="1"
+                  Margin="12,0,0,0">
+                <controls:TrafficGraphControl
+                    Grid.Row="0"
+                    MinHeight="144"
+                    DownloadBrush="{StaticResource AccentBrush}"
+                    GridBrush="{StaticResource LineBrush}"
+                    Samples="{Binding TrafficGraphSamples}"
+                    UploadBrush="{StaticResource SuccessBrush}" />
+              </Grid>
+
+              <Grid
+                  Grid.Row="1"
+                  Grid.ColumnSpan="2"
+                  Margin="0,10,0,0"
+                  ColumnDefinitions="Auto,Auto,Auto,Auto"
+                  IsHitTestVisible="False">
+                <TextBlock
+                    Classes="caption"
+                    Text="Session download" />
+                <TextBlock
+                    Grid.Column="1"
+                    Margin="6,0,16,0"
+                    Classes="monoValue"
+                    Text="{Binding SessionDownloadText}" />
+                <TextBlock
+                    Grid.Column="2"
+                    Classes="caption"
+                    Text="Session upload" />
+                <TextBlock
+                    Grid.Column="3"
+                    Margin="6,0,0,0"
+                    Classes="monoValue"
+                    Text="{Binding SessionUploadText}" />
+              </Grid>
+            </Grid>
+          </Border>
+        </Grid>
+      </TabItem>
+    </TabControl>
+
+    <Border
+        Grid.Row="5"
+        Margin="8,0,8,8"
+        Padding="10,5"
+        Classes="statusBar">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <StackPanel
+            VerticalAlignment="Center"
+            Orientation="Horizontal"
+            Spacing="14">
+          <StackPanel
+              Orientation="Horizontal"
+              Spacing="6">
+            <TextBlock
+                Classes="caption"
+                VerticalAlignment="Center"
+                Text="State" />
+            <TextBlock
+                VerticalAlignment="Center"
+                Text="{Binding StatusText}"
+                TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+
+          <StackPanel
+              Orientation="Horizontal"
+              Spacing="6">
+            <TextBlock
+                Classes="caption"
+                VerticalAlignment="Center"
+                Text="Mode" />
+            <TextBlock
+                VerticalAlignment="Center"
+                Text="{Binding SelectedConnectionModeText}"
+                TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+        </StackPanel>
+
+        <Grid
+            Grid.Column="1"
+            ColumnDefinitions="*,Auto"
+            Margin="18,0"
+            MinWidth="0"
+            VerticalAlignment="Center">
+          <TextBlock
+              Classes="helper"
+              VerticalAlignment="Center"
+              Text="{Binding SelectedEndpointStatusText}"
+              TextTrimming="CharacterEllipsis"
+              ToolTip.Tip="{Binding SelectedEndpointStatusText}" />
+          <TextBlock
+              Grid.Column="1"
+              Margin="18,0,0,0"
+              Classes="caption"
+              VerticalAlignment="Center"
+              Text="{Binding LocalHttpProxyStatusText}"
+              TextTrimming="CharacterEllipsis"
+              ToolTip.Tip="{Binding LocalHttpProxyStatusText}" />
+        </Grid>
+
+        <StackPanel
+            Grid.Column="2"
+            Orientation="Horizontal"
+            Spacing="14">
+          <StackPanel
+              Orientation="Horizontal"
+              Spacing="6">
+            <TextBlock
+                Classes="caption"
+                VerticalAlignment="Center"
+                Text="Down" />
+            <TextBlock
+                VerticalAlignment="Center"
+                Text="{Binding DownloadSpeedText}"
+                TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+
+          <StackPanel
+              Orientation="Horizontal"
+              Spacing="6">
+            <TextBlock
+                Classes="caption"
+                VerticalAlignment="Center"
+                Text="Up" />
+            <TextBlock
+                VerticalAlignment="Center"
+                Text="{Binding UploadSpeedText}"
+                TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <Border
+        Grid.RowSpan="6"
+        Background="#66FFFFFF"
+        IsHitTestVisible="{Binding IsTunEnablePromptVisible}"
+        IsVisible="{Binding IsTunEnablePromptVisible}">
+      <Grid>
+        <Border
+            Width="420"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            Padding="18"
+            Classes="panel">
+          <StackPanel Spacing="14">
+            <TextBlock
+                Classes="sectionTitle"
+                Text="Enable TUN mode" />
+            <TextBlock
+                Classes="helper"
+                Text="{Binding TunEnablePromptText}"
+                TextWrapping="Wrap" />
+            <StackPanel
+                Orientation="Horizontal"
+                HorizontalAlignment="Right"
+                Spacing="8">
+              <Button
+                  Classes="primary"
+                  Command="{Binding ConfirmTunEnableCommand}"
+                  Content="Yes" />
+              <Button
+                  Classes="quiet"
+                  Command="{Binding CancelTunEnableCommand}"
+                  Content="No" />
             </StackPanel>
           </StackPanel>
         </Border>
       </Grid>
     </Border>
-
-    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-      <Grid Margin="24,20,24,24">
-        <Grid ColumnDefinitions="*,400">
-          <StackPanel Margin="0,0,20,0" Spacing="20">
-            <Border Padding="24" Classes="card">
-              <StackPanel Spacing="18">
-                <Grid ColumnDefinitions="*,Auto">
-                  <StackPanel Spacing="4">
-                    <TextBlock Classes="sectionTitle" Text="CONNECTION PROFILE" />
-                    <TextBlock
-                        FontSize="22"
-                        FontWeight="SemiBold"
-                        Text="Import and manage your VLESS profile" />
-                  </StackPanel>
-
-                  <Button
-                      Grid.Column="1"
-                      MinWidth="108"
-                      VerticalAlignment="Center"
-                      Classes="primary"
-                      Command="{Binding ParseVlessUriCommand}"
-                      Content="Parse" />
-                </Grid>
-
-                <StackPanel Spacing="8">
-                  <TextBlock Classes="label" Text="VLESS URI" />
-                  <TextBox
-                      MinHeight="92"
-                      AcceptsReturn="True"
-                      FontFamily="Consolas"
-                      FontSize="12"
-                      Text="{Binding VlessUriInput, Mode=TwoWay}"
-                      TextWrapping="Wrap"
-                      VerticalContentAlignment="Top"
-                      Watermark="vless://uuid@host:port?encryption=none&amp;security=reality&amp;type=tcp#Label" />
-                  <TextBlock
-                      IsVisible="{Binding HasValidationError}"
-                      FontSize="12"
-                      Foreground="#FF8585"
-                      Text="{Binding ValidationError}"
-                      TextWrapping="Wrap" />
-                </StackPanel>
-
-                <Border Padding="18" Classes="innerCard">
-                  <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto">
-                    <Grid ColumnDefinitions="*,Auto">
-                      <StackPanel Spacing="4">
-                        <TextBlock Classes="sectionTitle" Text="SAVED PROFILE" />
-                        <TextBlock
-                            FontSize="18"
-                            FontWeight="SemiBold"
-                            Text="{Binding SavedProfileDisplayName}" />
-                      </StackPanel>
-
-                      <Button
-                          Grid.Column="1"
-                          Classes="ghost"
-                          IsEnabled="{Binding HasSavedProfile}"
-                          Command="{Binding ClearSavedProfileCommand}"
-                          Content="Clear" />
-                    </Grid>
-
-                    <Grid
-                        Grid.Row="1"
-                        Margin="0,18,0,0"
-                        ColumnDefinitions="96,*,96,*"
-                        RowDefinitions="Auto,Auto">
-                      <TextBlock Classes="label" Text="NAME" />
-                      <TextBlock
-                          Grid.Column="1"
-                          FontSize="13"
-                          Text="{Binding SavedProfileDisplayName}" />
-
-                      <TextBlock
-                          Grid.Column="2"
-                          Classes="label"
-                          Text="UUID" />
-                      <TextBlock
-                          Grid.Column="3"
-                          FontFamily="Consolas"
-                          FontSize="12"
-                          Text="{Binding SavedProfileMaskedUuid}" />
-
-                      <TextBlock
-                          Grid.Row="1"
-                          Margin="0,10,0,0"
-                          Classes="label"
-                          Text="SERVER" />
-                      <TextBlock
-                          Grid.Row="1"
-                          Grid.Column="1"
-                          Margin="0,10,0,0"
-                          FontSize="13"
-                          Text="{Binding SavedProfileServer}" />
-
-                      <TextBlock
-                          Grid.Row="1"
-                          Grid.Column="2"
-                          Margin="0,10,0,0"
-                          Classes="label"
-                          Text="PORT" />
-                      <TextBlock
-                          Grid.Row="1"
-                          Grid.Column="3"
-                          Margin="0,10,0,0"
-                          FontSize="13"
-                          Text="{Binding SavedProfilePort}" />
-                    </Grid>
-
-                    <TextBlock
-                        Grid.Row="2"
-                        Margin="0,14,0,0"
-                        Classes="muted"
-                        FontSize="12"
-                        Text="{Binding SavedProfileSecurity}" />
-
-                    <Grid
-                        Grid.Row="3"
-                        Margin="0,18,0,0"
-                        ColumnDefinitions="*,Auto">
-                      <TextBox
-                          IsEnabled="{Binding HasSavedProfile}"
-                          Text="{Binding SavedProfileNameInput, Mode=TwoWay}"
-                          Watermark="Edit profile name" />
-                      <Button
-                          Grid.Column="1"
-                          Margin="10,0,0,0"
-                          Classes="primary"
-                          IsEnabled="{Binding HasSavedProfile}"
-                          Command="{Binding RenameProfileCommand}"
-                          Content="Save" />
-                    </Grid>
-
-                    <TextBlock
-                        Grid.Row="4"
-                        IsVisible="{Binding HasProfileNameEditError}"
-                        Margin="0,8,0,0"
-                        FontSize="12"
-                        Foreground="#FF8585"
-                        Text="{Binding ProfileNameEditError}" />
-                  </Grid>
-                </Border>
-              </StackPanel>
-            </Border>
-
-            <Border Padding="24" Classes="card">
-              <Grid RowDefinitions="Auto,*">
-                <Grid ColumnDefinitions="*,Auto">
-                  <StackPanel Spacing="4">
-                    <TextBlock Classes="sectionTitle" Text="ACTIVITY LOG" />
-                    <TextBlock
-                        FontSize="20"
-                        FontWeight="SemiBold"
-                        Text="Runtime events and diagnostics" />
-                  </StackPanel>
-
-                  <Button
-                      Grid.Column="1"
-                      Classes="ghost"
-                      VerticalAlignment="Center"
-                      Command="{Binding CopyLogsCommand}"
-                      Content="Copy Logs" />
-                </Grid>
-
-                <Border
-                    Grid.Row="1"
-                    Margin="0,18,0,0"
-                    Padding="16"
-                    Classes="innerCard">
-                  <ScrollViewer MinHeight="200" MaxHeight="280" VerticalScrollBarVisibility="Auto">
-                    <ItemsControl ItemsSource="{Binding LogEntries}">
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                          <TextBlock
-                              Margin="0,2,0,0"
-                              FontFamily="Consolas"
-                              FontSize="12"
-                              Foreground="{StaticResource TextSecondaryBrush}"
-                              LineHeight="18"
-                              Text="{Binding .}"
-                              TextWrapping="Wrap" />
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                  </ScrollViewer>
-                </Border>
-              </Grid>
-            </Border>
-          </StackPanel>
-
-          <StackPanel Grid.Column="1" Spacing="20">
-            <Border Padding="24" Classes="card">
-              <StackPanel Spacing="18">
-                <StackPanel Spacing="4">
-                  <TextBlock Classes="sectionTitle" Text="CONNECTION" />
-                  <TextBlock
-                      FontSize="22"
-                      FontWeight="SemiBold"
-                      Text="Control your VPN session" />
-                </StackPanel>
-
-                <Grid ColumnDefinitions="*,*">
-                  <Button
-                      MinHeight="48"
-                      Classes="primary"
-                      IsEnabled="{Binding IsConnectButtonEnabled}"
-                      Command="{Binding ConnectCommand}"
-                      Content="Connect" />
-                  <Button
-                      Grid.Column="1"
-                      MinHeight="48"
-                      Margin="10,0,0,0"
-                      IsEnabled="{Binding IsDisconnectButtonEnabled}"
-                      Command="{Binding DisconnectCommand}"
-                      Content="Disconnect" />
-                </Grid>
-
-                <Grid ColumnDefinitions="*,*">
-                  <Border Padding="16" Classes="innerCard">
-                    <StackPanel Spacing="8">
-                      <Border
-                          Width="42"
-                          Height="42"
-                          Background="{StaticResource AccentMutedBrush}"
-                          CornerRadius="21">
-                        <TextBlock
-                            HorizontalAlignment="Center"
-                            VerticalAlignment="Center"
-                            FontSize="12"
-                            FontWeight="Bold"
-                            Foreground="{StaticResource AccentBrush}"
-                            Text="UP" />
-                      </Border>
-                      <TextBlock Classes="label" Text="UPLOAD SPEED" />
-                      <TextBlock
-                          FontFamily="Consolas"
-                          FontSize="20"
-                          FontWeight="SemiBold"
-                          Text="{Binding UploadSpeedText}" />
-                      <TextBlock Classes="label" Text="SESSION UPLOAD" />
-                      <TextBlock
-                          FontFamily="Consolas"
-                          FontSize="13"
-                          Text="{Binding SessionUploadText}" />
-                    </StackPanel>
-                  </Border>
-
-                  <Border
-                      Grid.Column="1"
-                      Margin="10,0,0,0"
-                      Padding="16"
-                      Classes="innerCard">
-                    <StackPanel Spacing="8">
-                      <Border
-                          Width="42"
-                          Height="42"
-                          Background="#3A2417"
-                          CornerRadius="21">
-                        <TextBlock
-                            HorizontalAlignment="Center"
-                            VerticalAlignment="Center"
-                            FontSize="12"
-                            FontWeight="Bold"
-                            Foreground="#FFB28A"
-                            Text="DOWN" />
-                      </Border>
-                      <TextBlock Classes="label" Text="DOWNLOAD SPEED" />
-                      <TextBlock
-                          FontFamily="Consolas"
-                          FontSize="20"
-                          FontWeight="SemiBold"
-                          Text="{Binding DownloadSpeedText}" />
-                      <TextBlock Classes="label" Text="SESSION DOWNLOAD" />
-                      <TextBlock
-                          FontFamily="Consolas"
-                          FontSize="13"
-                          Text="{Binding SessionDownloadText}" />
-                    </StackPanel>
-                  </Border>
-                </Grid>
-
-                <Border Padding="16" Classes="innerCard">
-                  <Grid ColumnDefinitions="Auto,*">
-                    <Border
-                        Width="56"
-                        Height="56"
-                        Background="{StaticResource SurfaceMutedBrush}"
-                        CornerRadius="28">
-                      <TextBlock
-                          HorizontalAlignment="Center"
-                          VerticalAlignment="Center"
-                          FontSize="24"
-                          Text="{Binding VpnCountryFlag}" />
-                    </Border>
-
-                    <Grid
-                        Grid.Column="1"
-                        Margin="14,0,0,0"
-                        ColumnDefinitions="Auto,*"
-                        RowDefinitions="Auto,Auto">
-                      <TextBlock Classes="label" Text="EXIT IP" />
-                      <TextBlock
-                          Grid.Column="1"
-                          Margin="12,0,0,0"
-                          FontFamily="Consolas"
-                          FontSize="13"
-                          Text="{Binding ExitIpText}" />
-
-                      <TextBlock
-                          Grid.Row="1"
-                          Margin="0,10,0,0"
-                          Classes="label"
-                          Text="VPN COUNTRY" />
-                      <TextBlock
-                          Grid.Row="1"
-                          Grid.Column="1"
-                          Margin="12,10,0,0"
-                          FontSize="13"
-                          Text="{Binding VpnCountryText}" />
-                    </Grid>
-                  </Grid>
-                </Border>
-              </StackPanel>
-            </Border>
-
-            <Border Padding="24" Classes="card">
-              <StackPanel Spacing="18">
-                <StackPanel Spacing="4">
-                  <TextBlock Classes="sectionTitle" Text="ROUTING AND PROXY" />
-                  <TextBlock
-                      FontSize="20"
-                      FontWeight="SemiBold"
-                      Text="Desktop traffic settings" />
-                </StackPanel>
-
-                <Border Padding="16" Classes="innerCard">
-                  <Grid ColumnDefinitions="Auto,*">
-                    <ToggleSwitch
-                        VerticalAlignment="Center"
-                        IsEnabled="{Binding IsSystemProxySupported}"
-                        IsChecked="{Binding UseSystemProxy}" />
-                    <StackPanel Grid.Column="1" Margin="14,0,0,0" Spacing="4">
-                      <TextBlock
-                          FontSize="14"
-                          FontWeight="SemiBold"
-                          Text="Use system proxy" />
-                      <TextBlock
-                          Classes="muted"
-                          FontSize="12"
-                          Text="Routes HTTP traffic through the local proxy endpoint." />
-                    </StackPanel>
-                  </Grid>
-                </Border>
-
-                <Grid ColumnDefinitions="*,*">
-                  <StackPanel Spacing="8">
-                    <TextBlock Classes="label" Text="SOCKS5 PORT" />
-                    <TextBox Text="{Binding SocksProxyPortText, Mode=TwoWay}" />
-                  </StackPanel>
-
-                  <StackPanel Grid.Column="1" Margin="10,0,0,0" Spacing="8">
-                    <TextBlock Classes="label" Text="HTTP PORT" />
-                    <TextBox Text="{Binding HttpProxyPortText, Mode=TwoWay}" />
-                  </StackPanel>
-                </Grid>
-
-                <TextBlock
-                    Classes="muted"
-                    FontSize="12"
-                    Text="The local proxy listens on 127.0.0.1. Re-generate config after port changes."
-                    TextWrapping="Wrap" />
-              </StackPanel>
-            </Border>
-
-            <Border Padding="24" Classes="card">
-              <StackPanel Spacing="18">
-                <StackPanel Spacing="4">
-                  <TextBlock Classes="sectionTitle" Text="XRAY AND DIAGNOSTICS" />
-                  <TextBlock
-                      FontSize="20"
-                      FontWeight="SemiBold"
-                      Text="Generate config and collect support data" />
-                </StackPanel>
-
-                <CheckBox
-                    IsChecked="{Binding KeepXrayRunningAfterFailedProbe}"
-                    Content="Keep Xray running after failed probe" />
-
-                <TextBlock
-                    Classes="muted"
-                    FontSize="12"
-                    Text="Use this only for side-by-side runtime debugging with a known-good Windows client."
-                    TextWrapping="Wrap" />
-
-                <Grid ColumnDefinitions="*,*"
-                      RowDefinitions="Auto,Auto,Auto">
-                  <Button
-                      Classes="primary"
-                      Command="{Binding GenerateXrayConfigCommand}"
-                      Content="Generate" />
-                  <Button
-                      Grid.Column="1"
-                      Margin="10,0,0,0"
-                      IsEnabled="{Binding HasGeneratedConfig}"
-                      Command="{Binding CopyGeneratedConfigCommand}"
-                      Content="Copy" />
-
-                  <Button
-                      Grid.Row="1"
-                      Margin="0,10,0,0"
-                      IsEnabled="{Binding HasGeneratedConfig}"
-                      Command="{Binding WriteGeneratedConfigToAppDataCommand}"
-                      Content="Write to AppData" />
-                  <Button
-                      Grid.Row="1"
-                      Grid.Column="1"
-                      Margin="10,10,0,0"
-                      IsEnabled="{Binding HasGeneratedConfig}"
-                      Command="{Binding CopyGeneratedConfigPathCommand}"
-                      Content="Copy Config Path" />
-
-                  <Button
-                      Grid.Row="2"
-                      Margin="0,10,0,0"
-                      Command="{Binding SaveFullRuntimeDiagnosticsCommand}"
-                      Content="Save Diagnostics" />
-                  <Button
-                      Grid.Row="2"
-                      Grid.Column="1"
-                      Margin="10,10,0,0"
-                      Command="{Binding OpenDiagnosticsFolderCommand}"
-                      Content="Open Diagnostics Folder" />
-                </Grid>
-
-                <TextBlock
-                    IsVisible="{Binding HasGeneratedConfigPath}"
-                    Classes="muted"
-                    FontSize="11"
-                    Text="{Binding GeneratedConfigPath}"
-                    TextWrapping="Wrap" />
-
-                <TextBlock
-                    IsVisible="{Binding HasDiagnosticsFolderPath}"
-                    Classes="muted"
-                    FontSize="11"
-                    Text="{Binding DiagnosticsFolderPath}"
-                    TextWrapping="Wrap" />
-              </StackPanel>
-            </Border>
-
-            <Border Padding="24" Classes="card">
-              <StackPanel Spacing="14">
-                <StackPanel Spacing="4">
-                  <TextBlock Classes="sectionTitle" Text="CONFIG PREVIEW" />
-                  <TextBlock
-                      FontSize="20"
-                      FontWeight="SemiBold"
-                      Text="Current generated Xray profile" />
-                </StackPanel>
-
-                <TextBlock
-                    Classes="muted"
-                    FontSize="12"
-                    Text="{Binding GeneratedConfigSummary}"
-                    TextWrapping="Wrap" />
-
-                <Border Padding="14" Classes="innerCard">
-                  <ScrollViewer MaxHeight="240" VerticalScrollBarVisibility="Auto">
-                    <TextBox
-                        Background="Transparent"
-                        BorderThickness="0"
-                        FontFamily="Consolas"
-                        FontSize="11"
-                        IsReadOnly="True"
-                        Padding="0"
-                        Text="{Binding GeneratedConfigPreview}"
-                        TextWrapping="NoWrap" />
-                  </ScrollViewer>
-                </Border>
-              </StackPanel>
-            </Border>
-          </StackPanel>
-        </Grid>
-      </Grid>
-    </ScrollViewer>
   </Grid>
 </Window>

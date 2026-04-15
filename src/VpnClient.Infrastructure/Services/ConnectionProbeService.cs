@@ -14,6 +14,7 @@ public sealed class ConnectionProbeService : IConnectionProbeService
     public async Task<ConnectionProbeResult> ProbeAsync(
         VpnProfile profile,
         LocalProxyOptions localProxyOptions,
+        bool includeOutboundHttpProbes = true,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(profile);
@@ -52,7 +53,11 @@ public sealed class ConnectionProbeService : IConnectionProbeService
         bool outboundIpReachable = false;
         bool internetReachable = false;
 
-        if (httpInboundReady)
+        if (!includeOutboundHttpProbes)
+        {
+            logLines.Add("[probe] Fast warm-up path selected. Skipping outbound HTTP connectivity probes before TUN route activation.");
+        }
+        else if (httpInboundReady)
         {
             outboundIpReachable = await TryHttpProbeAsync(
                 localProxyOptions.HttpProxyEndpoint,
@@ -83,12 +88,14 @@ public sealed class ConnectionProbeService : IConnectionProbeService
             LocalDnsResolved: localDnsResolved,
             OutboundIpReachable: outboundIpReachable,
             InternetReachable: internetReachable,
+            SkippedOutboundHttpProbes: !includeOutboundHttpProbes,
             FailureReason: BuildFailureReason(
                 remoteEndpointReachable,
                 httpInboundReady,
                 outboundIpReachable,
                 internetReachable,
-                localDnsResolved),
+                localDnsResolved,
+                skippedOutboundHttpProbes: !includeOutboundHttpProbes),
             LogLines: logLines);
     }
 
@@ -207,7 +214,7 @@ public sealed class ConnectionProbeService : IConnectionProbeService
     {
         Exception? lastException = null;
 
-        for (var attempt = 1; attempt <= 2; attempt++)
+        for (var attempt = 1; attempt <= 3; attempt++)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
@@ -218,14 +225,14 @@ public sealed class ConnectionProbeService : IConnectionProbeService
                     Proxy = new WebProxy($"http://{proxyEndpoint}"),
                     UseProxy = true,
                     AllowAutoRedirect = true,
-                    ConnectTimeout = TimeSpan.FromSeconds(4),
+                    ConnectTimeout = TimeSpan.FromSeconds(6),
                     AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate,
                     UseCookies = false
                 };
 
                 using var httpClient = new HttpClient(handler)
                 {
-                    Timeout = TimeSpan.FromSeconds(6)
+                    Timeout = TimeSpan.FromSeconds(10)
                 };
 
                 using var request = new HttpRequestMessage(HttpMethod.Get, requestUri);
@@ -256,9 +263,9 @@ public sealed class ConnectionProbeService : IConnectionProbeService
                 lastException = ex;
             }
 
-            if (attempt < 2)
+            if (attempt < 3)
             {
-                await Task.Delay(TimeSpan.FromMilliseconds(500), cancellationToken);
+                await Task.Delay(TimeSpan.FromMilliseconds(750), cancellationToken);
             }
         }
 
@@ -274,7 +281,8 @@ public sealed class ConnectionProbeService : IConnectionProbeService
         bool httpInboundReady,
         bool outboundIpReachable,
         bool internetReachable,
-        bool localDnsResolved)
+        bool localDnsResolved,
+        bool skippedOutboundHttpProbes)
     {
         if (!remoteEndpointReachable)
         {
@@ -284,6 +292,11 @@ public sealed class ConnectionProbeService : IConnectionProbeService
         if (!httpInboundReady)
         {
             return "Xray started, but the local HTTP proxy never became ready. Browser and system proxy traffic cannot flow.";
+        }
+
+        if (skippedOutboundHttpProbes)
+        {
+            return string.Empty;
         }
 
         if (!outboundIpReachable)

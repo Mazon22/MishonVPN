@@ -30,6 +30,7 @@ public partial class MainWindowViewModel
     private void StartConnectionMonitoring(LocalProxyOptions proxyOptions, CancellationToken cancellationToken)
     {
         StartTrafficMonitoring();
+        StartRuntimeConnectionsMonitoring();
         _ = ResolveExitInfoAsync(proxyOptions, cancellationToken);
     }
 
@@ -43,12 +44,18 @@ public partial class MainWindowViewModel
         }
 
         _trafficStatsService.Reset();
-        _trafficStatsService.StartPolling(TimeSpan.FromSeconds(1));
+        _trafficStatsService.StartPolling(
+            TimeSpan.FromSeconds(1),
+            SelectedConnectionMode,
+            _activeTunAdapterName ?? XrayRuntimeDefaults.TunAdapterName,
+            _activeTunAdapterInterfaceIndex);
         ApplyTrafficStatsSnapshot();
     }
 
     private void StopConnectionMonitoring(bool resetSessionCounters)
     {
+        StopRuntimeConnectionsMonitoring();
+
         if (_trafficStatsService is not null)
         {
             _trafficStatsService.StopPolling();
@@ -75,6 +82,7 @@ public partial class MainWindowViewModel
     {
         ResetTrafficDisplay();
         ResetExitInfoDisplay();
+        ResetUtilityPaneState();
     }
 
     private void ApplyTrafficStatsSnapshot()
@@ -91,6 +99,7 @@ public partial class MainWindowViewModel
         SessionDownloadText = DownloadText;
         UploadSpeedText = FormatBytesPerSecond(_trafficStatsService.UploadBytesPerSecond);
         DownloadSpeedText = FormatBytesPerSecond(_trafficStatsService.DownloadBytesPerSecond);
+        AppendTrafficHistorySample(_trafficStatsService.DownloadBytesPerSecond, _trafficStatsService.UploadBytesPerSecond);
     }
 
     private async Task ResolveExitInfoAsync(LocalProxyOptions proxyOptions, CancellationToken cancellationToken)

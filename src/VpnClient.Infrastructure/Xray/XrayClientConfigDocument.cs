@@ -5,6 +5,7 @@ internal sealed record XrayClientConfigDocument(
     IReadOnlyList<XrayInbound> Inbounds,
     IReadOnlyList<XrayOutbound> Outbounds,
     XrayRouting Routing,
+    XrayDns? Dns = null,
     XrayMetrics? Metrics = null,
     XrayStats? Stats = null,
     XrayPolicy? Policy = null);
@@ -34,11 +35,16 @@ internal sealed record XrayLevelPolicy(
 
 internal sealed record XrayInbound(
     string Tag,
-    string Listen,
-    int Port,
     string Protocol,
     object Settings,
+    string? Listen = null,
+    int? Port = null,
     XraySniffing? Sniffing = null);
+
+internal sealed record XrayTunInboundSettings(
+    string Name,
+    int Mtu,
+    int UserLevel = 0);
 
 internal sealed record XraySniffing(
     bool Enabled,
@@ -102,3 +108,7 @@ internal sealed record XrayRoutingRule(
     IReadOnlyList<string>? Ip = null,
     IReadOnlyList<string>? Domain = null,
     IReadOnlyList<string>? Protocol = null);
+
+internal sealed record XrayDns(
+    IReadOnlyList<string> Servers,
+    string? QueryStrategy = null);
